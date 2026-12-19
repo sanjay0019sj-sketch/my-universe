@@ -5,7 +5,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { initPage, dummyImg, DEMO_ITEMS, GOD_IMG, resizeImage } from "./common.js";
 
-const API = "http://127.0.0.1:5000"; // live ku podum podhu maathanum
+const API = "https://my-universe-api-kc3m.onrender.com"; // live ku podum podhu maathanum
 
 const $ = (s) => document.getElementById(s);
 const id = new URLSearchParams(location.search).get("id");
