@@ -9,6 +9,7 @@ const PATHS = {
   "book-open": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
   contact: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3"/><path d="M15 13h3"/><path d="M6 17c.6-1.5 1.8-2 3-2s2.4.5 3 2"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  lock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
   sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/>',
   atom: '<circle cx="12" cy="12" r="1.5"/><path d="M20.2 20.2c2-2 .02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
 };
@@ -31,13 +32,6 @@ export const GOD_IMG =
 <circle cx='100' cy='100' r='68' fill='none' stroke='#4f6f64' stroke-opacity='.35' stroke-width='1.5'/>
 <circle cx='100' cy='100' r='46' fill='url(#g)'/>
 </svg>`);
-export const DEMO_ITEMS = [
-  { id: "demo-1", name: "Arun",  story: "Oru chinna ooru la aarambichadhu...", bio: "Dummy bio. Real data add pannina idhu maraiyum." },
-  { id: "demo-2", name: "Meera", story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
-  { id: "demo-3", name: "Kavin", story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
-  { id: "demo-4", name: "Nila",  story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
-  { id: "demo-5", name: "Ravi",  story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
-].map((d) => ({ ...d, image: dummyImg(d.id), demo: true }));
 
 // ---------- Image resize (Storage venaam) ----------
 export function resizeImage(file, size = 300) {
@@ -117,4 +111,19 @@ export async function initPage(onReady) {
     btn.addEventListener("click", () => (location.href = "login.html"));
     if (onReady) onReady(false);
   }
+}
+// ---------- Flask server ----------
+export const API = "https://my-universe-api-kc3m.onrender.com"; // live ku: un deployed server URL
+
+// password = "text" -> set/change, null -> remove
+export async function setLock(itemId, password) {
+  const { auth } = await import("./firebase-config.js");
+  const token = await auth.currentUser.getIdToken();
+  const res = await fetch(`${API}/lock/set`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body: JSON.stringify({ itemId, password }),
+  });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || "Server error");
 }

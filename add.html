@@ -10,18 +10,20 @@
   <div id="header"></div>
   <main>
     <form class="card" id="addForm">
-      <h2>Add New Item</h2>
+      <h2>Add New Circle</h2>
       <div class="preview"><img id="preview" alt="preview" /></div>
       <label>Photo (optional)</label>
       <input type="file" id="photo" accept="image/*" />
       <label>Name</label>
       <input type="text" id="name" required maxlength="40" />
-      <label>Story</label>
-      <textarea id="story" rows="5"></textarea>
+      <label>Category</label>
+      <select id="cat"><option value="">No category</option></select>
       <label>Bio</label>
       <textarea id="bio" rows="4"></textarea>
+      <label>Password (optional)</label>
+      <input type="password" id="pass" minlength="4" maxlength="40" autocomplete="new-password" placeholder="Vendaam na khaali vittudu" />
       <p class="msg" id="msg"></p>
-      <button class="btn" type="submit">Create</button>
+      <button class="btn" type="submit" id="createBtn">Create</button>
       <p class="small"><a href="index.html">Cancel</a></p>
     </form>
   </main>

@@ -1,11 +1,10 @@
 import { db, auth } from "./firebase-config.js";
 import {
-  doc, getDoc, setDoc, deleteDoc, updateDoc, arrayUnion,
-  collection, addDoc, onSnapshot, query, orderBy, serverTimestamp,
+  doc, getDoc, getDocs, setDoc, deleteDoc, updateDoc, arrayUnion, arrayRemove,
+  collection, addDoc, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
-import { initPage, dummyImg, DEMO_ITEMS, GOD_IMG, resizeImage } from "./common.js";
-
-const API = "https://my-universe-api-kc3m.onrender.com"; // live ku podum podhu maathanum
+import { signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { initPage, dummyImg, GOD_IMG, resizeImage, API, setLock } from "./common.js";
 
 const $ = (s) => document.getElementById(s);
 const id = new URLSearchParams(location.search).get("id");
@@ -17,6 +16,7 @@ const PATH = {
   clip: '<path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>',
   reply: '<polyline points="9 17 4 12 9 7"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
   trash: '<polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/>',
+  pencil: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   check: '<polyline points="20 6 9 17 4 12"/>',
   x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
   plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
@@ -39,17 +39,17 @@ const msgCol = collection(db, "items", id, "messages");
 const qCol = collection(db, "items", id, "questions");
 
 let item = null, exists = false, admin = false, godBusy = false;
+let authReady = false, started = false, creatingSec = false;
 let current = location.hash.slice(1) || "story";
 let messages = [], questions = [];
 let replyTo = null, pending = null, stick = true;
 const drafts = {}, openForms = new Set();
 
-const demo = DEMO_ITEMS.find((d) => d.id === id);
 const canWrite = () => exists || id === "god";
 const allSections = () => [...FIXED.slice(0, 4), ...(item?.sections || []), FIXED[4]];
 const curSec = () => allSections().find((s) => s.id === current);
+const isCustom = (sid) => (item?.sections || []).some((s) => s.id === sid);
 
-// Yaar post pannalaam?
 function canPost() {
   if (!canWrite()) return false;
   if (admin) return true;
@@ -63,11 +63,11 @@ const fmt = (ts) => {
 };
 const say = (t, ok = false) => { $("err").className = "msg" + (ok ? " ok" : ""); $("err").textContent = t || ""; };
 
-/* ---------- load item ---------- */
+/* ---------- load item + lock gate ---------- */
 async function loadItem() {
   const fallback = id === "god"
     ? { name: "GOD", bio: "The keeper of this universe.", image: GOD_IMG }
-    : demo || { name: "Not found", bio: "" };
+    : { name: "Not found", bio: "" };
   try {
     const snap = await getDoc(itemRef);
     exists = snap.exists();
@@ -77,11 +77,53 @@ async function loadItem() {
     item = fallback;
   }
   paintProfile();
-  applyAdmin();
-  renderSections();
-  renderMain();
-  subscribe();
+  boot();
 }
+
+async function hasAccess() {
+  if (!item.locked || admin) return true;
+  const u = auth.currentUser;
+  if (!u) return false;
+  const t = await u.getIdTokenResult();
+  return (t.claims.unlocked || {})[id] === (item.lockVer || 0);
+}
+
+async function boot() {
+  if (!item || !authReady || started) return;
+  if (await hasAccess()) {
+    started = true;
+    $("lockPage").classList.add("hidden");
+    $("chatPage").classList.remove("hidden");
+    applyAdmin(); renderSections(); renderMain(); subscribe();
+  } else {
+    $("chatPage").classList.add("hidden");
+    $("lockPage").classList.remove("hidden");
+    $("lockImg").src = item.image || dummyImg(id);
+    $("lockName").textContent = item.name;
+  }
+}
+
+$("lockForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const msg = $("lockMsg"), btn = $("lockBtn");
+  msg.className = "msg"; msg.textContent = "Checking..."; btn.disabled = true;
+  try {
+    if (!auth.currentUser) await signInAnonymously(auth);
+    const token = await auth.currentUser.getIdToken();
+    const res = await fetch(`${API}/unlock`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ itemId: id, password: $("lockPass").value }),
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(d.error || "Server error");
+    await auth.currentUser.getIdToken(true);   // pudhu pass eduthukka
+    msg.textContent = "";
+    boot();
+  } catch (err) {
+    msg.textContent = err.message === "Failed to fetch" ? "Server connect aagala." : err.message;
+  } finally { btn.disabled = false; }
+});
 
 function paintProfile() {
   document.title = `${item.name} · My Universe`;
@@ -142,8 +184,10 @@ function renderSections() {
 $("sCancel").onclick = () => $("secDlg").close();
 $("secForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  if (creatingSec) return;                  // double create varaama
   const name = $("sName").value.trim().slice(0, 30);
   if (!name) return;
+  creatingSec = true;
   const mode = document.querySelector('input[name="mode"]:checked').value;
   const sec = { id: "c" + Date.now().toString(36), name, mode };
   const upd = { sections: arrayUnion(sec) };
@@ -155,7 +199,26 @@ $("secForm").addEventListener("submit", async (e) => {
     $("secDlg").close();
     go(sec.id);
   } catch (err) { $("secDlg").close(); say("Section add aagala. Login check pannu."); console.error(err); }
+  finally { creatingSec = false; }
 });
+
+$("delSecBtn").onclick = async () => {
+  const sec = curSec();
+  if (!sec || !isCustom(sec.id)) return;
+  if (!confirm(`"${sec.name}" section um, adhula irukkura ella messages um delete aagum. Sure ah?`)) return;
+  try {
+    const snap = await getDocs(query(msgCol, where("section", "==", sec.id)));
+    for (let i = 0; i < snap.docs.length; i += 400) {
+      const b = writeBatch(db);
+      snap.docs.slice(i, i + 400).forEach((d) => b.delete(d.ref));
+      await b.commit();
+    }
+    const sections = (item.sections || []).filter((s) => s.id !== sec.id);
+    await updateDoc(itemRef, { sections, openSections: arrayRemove(sec.id) });
+    item.sections = sections;
+    go("story");
+  } catch (err) { say("Section delete aagala."); console.error(err); }
+};
 
 function go(sid) {
   current = sid; replyTo = null; pending = null; stick = true;
@@ -171,9 +234,10 @@ function renderMain() {
   const sec = curSec() || allSections()[0];
   current = sec.id;
   $("secTitle").textContent = sec.name;
+  $("delSecBtn").classList.toggle("hidden", !(admin && canWrite() && isCustom(sec.id)));
 
   let hint = "";
-  if (!canWrite()) hint = "Dummy item. Real item add pannina chat work aagum.";
+  if (!canWrite()) hint = "Indha circle kedaikkala.";
   else if (current === "god") hint = admin ? "GOD kitta pesalaam." : "Admin mattum GOD kitta pesalaam.";
   else if (current === "questions") hint = "Yaarum question kekalaam, answer sollalaam. Number = pending questions.";
   else if (sec.mode === "open") hint = "Name type pannitu message podalaam.";
@@ -193,6 +257,22 @@ function paint(fn) {
   box.scrollTop = stick || near ? box.scrollHeight : top;
   stick = false;
 }
+
+/* ---------- text edit dialog ---------- */
+let txtSave = null;
+function editText(initial, save) {
+  txtSave = save;
+  $("txtArea").value = initial;
+  $("txtDlg").showModal();
+}
+$("txtCancel").onclick = () => $("txtDlg").close();
+$("txtForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const v = $("txtArea").value.trim();
+  if (!v || !txtSave) return;
+  try { await txtSave(v); $("txtDlg").close(); }
+  catch (err) { say("Edit save aagala."); $("txtDlg").close(); console.error(err); }
+});
 
 /* ---------- media helpers ---------- */
 function mediaEl(m) {
@@ -265,19 +345,21 @@ function msgEl(m) {
   }
   row.appendChild(bub);
 
+  const mRef = doc(db, "items", id, "messages", m.id);
   const meta = document.createElement("div");
   meta.className = "mmeta";
-  meta.innerHTML = `<span>${fmt(m.createdAt)}</span>`;
+  meta.innerHTML = `<span>${fmt(m.createdAt)}${m.edited ? " · edited" : ""}</span>`;
   if (admin && canWrite()) {
+    const ed = document.createElement("button");
+    ed.type = "button"; ed.title = "Edit"; ed.innerHTML = I("pencil", 15);
+    ed.onclick = () => editText(m.text || "", (t) => updateDoc(mRef, { text: t, edited: true }));
     const r = document.createElement("button");
     r.type = "button"; r.title = "Reply"; r.innerHTML = I("reply", 15);
     r.onclick = () => { replyTo = { id: m.id, snippet: snippet(m) }; renderComposer(); $("text").focus(); };
     const d = document.createElement("button");
     d.type = "button"; d.title = "Delete"; d.innerHTML = I("trash", 15);
-    d.onclick = async () => {
-      if (confirm("Indha message ah delete pannalaama?")) await deleteDoc(doc(db, "items", id, "messages", m.id));
-    };
-    meta.append(r, d);
+    d.onclick = async () => { if (confirm("Indha message ah delete pannalaama?")) await deleteDoc(mRef); };
+    meta.append(ed, r, d);
   }
   row.appendChild(meta);
   return row;
@@ -303,7 +385,7 @@ function qEl(q) {
     <div class="q-actions"></div>`;
   a.querySelector(".q-text").textContent = q.text;
   a.querySelector(".q-media").appendChild(mediaEl(q));
-  a.querySelector(".q-date").textContent = `${q.name || "Admin"} · ${fmt(q.createdAt)}`;
+  a.querySelector(".q-date").textContent = `${q.name || "Admin"} · ${fmt(q.createdAt)}${q.edited ? " · edited" : ""}`;
 
   const ansBox = a.querySelector(".answers");
   (q.answers || []).forEach((an) => {
@@ -328,10 +410,13 @@ function qEl(q) {
     f.type = "button"; f.className = "mini";
     f.innerHTML = q.resolved ? `${I("x", 14)} Undo` : `${I("check", 14)} Answer kedachiduchu`;
     f.onclick = () => updateDoc(qRef, { resolved: !q.resolved });
+    const ed = document.createElement("button");
+    ed.type = "button"; ed.className = "mini"; ed.innerHTML = `${I("pencil", 14)} Edit`;
+    ed.onclick = () => editText(q.text, (t) => updateDoc(qRef, { text: t, edited: true }));
     const del = document.createElement("button");
     del.type = "button"; del.className = "mini danger"; del.innerHTML = I("trash", 14);
     del.onclick = async () => { if (confirm("Question ah delete pannalaama?")) await deleteDoc(qRef); };
-    acts.append(f, del);
+    acts.append(f, ed, del);
   }
 
   if (openForms.has(q.id) && canWrite()) {
@@ -440,12 +525,13 @@ $("file").addEventListener("change", async () => {
 $("composer").addEventListener("submit", async (e) => {
   e.preventDefault();
   if (!canPost()) return;
+  const btn = $("sendBtn");
+  if (btn.disabled) return;
   const text = $("text").value.trim();
   const who = admin ? "Admin" : $("who").value.trim();
   if (!admin && !who) { say("Mudhalla un name type pannu."); $("who").focus(); return; }
   if (!text && !pending) return;
 
-  const btn = $("sendBtn");
   btn.disabled = true; say("");
   try {
     const media = pending
@@ -485,7 +571,7 @@ async function askGod() {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || "Server error");
   } catch (e) {
-    say("GOD reply varala: " + (e.message === "Failed to fetch" ? "server.py run aagala." : e.message));
+    say("GOD reply varala: " + (e.message === "Failed to fetch" ? "server connect aagala." : e.message));
   } finally {
     godBusy = false;
     if (current === "god") renderMessages();
@@ -494,11 +580,30 @@ async function askGod() {
 
 /* ---------- edit / delete item ---------- */
 let ePhoto = null;
-$("editBtn").onclick = () => {
+
+async function fillCats(sel, cur) {
+  sel.innerHTML = `<option value="">No category</option>`;
+  try {
+    const s = await getDocs(query(collection(db, "categories"), orderBy("createdAt")));
+    s.docs.forEach((d) => {
+      const o = document.createElement("option");
+      o.value = d.id; o.textContent = d.data().name;
+      sel.appendChild(o);
+    });
+  } catch (e) { console.warn(e); }
+  sel.value = cur || "";
+}
+
+$("editBtn").onclick = async () => {
   $("eName").value = item.name;
   $("eBio").value = item.bio || "";
   $("ePrev").src = item.image || (id === "god" ? GOD_IMG : dummyImg(id));
-  ePhoto = null;
+  $("ePass").value = ""; $("eRemove").checked = false; ePhoto = null;
+  const special = id === "god";
+  $("eCatWrap").classList.toggle("hidden", special);
+  $("eLockWrap").classList.toggle("hidden", special);
+  $("lockState").textContent = item.locked ? "· ON" : "· OFF";
+  await fillCats($("eCat"), item.category);
   $("editDlg").showModal();
 };
 $("eCancel").onclick = () => $("editDlg").close();
@@ -508,15 +613,27 @@ $("ePhoto").addEventListener("change", async () => {
 });
 $("editForm").addEventListener("submit", async (e) => {
   e.preventDefault();
+  const btn = $("eSave");
+  const np = $("ePass").value;
+  if (np && np.length < 4) { alert("Password kuraindhadhu 4 characters venum."); return; }
+
   const upd = { name: $("eName").value.trim(), bio: $("eBio").value };
+  if (id !== "god") upd.category = $("eCat").value;
   if (ePhoto) upd.image = ePhoto;
+
+  btn.disabled = true;
   try {
     await setDoc(itemRef, upd, { merge: true });
     exists = true;
     Object.assign(item, upd);
+    if (id !== "god") {
+      if ($("eRemove").checked && item.locked) { await setLock(id, null); item.locked = false; }
+      else if (np) { await setLock(id, np); item.locked = true; }
+    }
     paintProfile();
     $("editDlg").close();
-  } catch (err) { alert("Save aagala. Login check pannu."); console.error(err); }
+  } catch (err) { alert("Save aagala: " + err.message); console.error(err); }
+  finally { btn.disabled = false; }
 });
 $("delBtn").onclick = async () => {
   if (!confirm("Nijamaave indha circle ah delete pannanuma?")) return;
@@ -529,9 +646,8 @@ $("lightbox").addEventListener("click", () => $("lightbox").close());
 /* ---------- boot ---------- */
 initPage((isAdmin) => {
   admin = isAdmin;
-  if (!item) return;
-  applyAdmin();
-  renderSections();
-  renderMain();
+  authReady = true;
+  if (!started) { boot(); return; }
+  applyAdmin(); renderSections(); renderMain();
 });
 loadItem();

@@ -9,7 +9,21 @@
 <body>
   <div id="header"></div>
 
-  <main class="chat-page">
+  <!-- Password screen -->
+  <main class="lock-page hidden" id="lockPage">
+    <form class="card" id="lockForm">
+      <img class="hero" id="lockImg" alt="" />
+      <h2 id="lockName"></h2>
+      <p class="small" style="margin-top:0">Indha circle ku password venum.</p>
+      <label>Password</label>
+      <input type="password" id="lockPass" required autocomplete="off" />
+      <p class="msg" id="lockMsg"></p>
+      <button class="btn" type="submit" id="lockBtn">Unlock</button>
+      <p class="small"><a href="index.html">← Home</a></p>
+    </form>
+  </main>
+
+  <main class="chat-page" id="chatPage">
     <aside class="panel profile-col">
       <img class="dp" id="dp" alt="" />
       <div class="pinfo">
@@ -27,8 +41,11 @@
 
     <section class="panel chat">
       <div class="chat-head">
-        <h3 id="secTitle"></h3>
-        <p id="secHint"></p>
+        <div>
+          <h3 id="secTitle"></h3>
+          <p id="secHint"></p>
+        </div>
+        <button class="mini danger hidden" id="delSecBtn" type="button">Delete section</button>
       </div>
 
       <div class="messages" id="messages"></div>
@@ -58,11 +75,32 @@
       <input type="file" id="ePhoto" accept="image/*" />
       <label>Name</label>
       <input type="text" id="eName" required maxlength="40" />
+      <div id="eCatWrap">
+        <label>Category</label>
+        <select id="eCat"></select>
+      </div>
       <label>Bio</label>
       <textarea id="eBio" rows="4"></textarea>
+      <div id="eLockWrap">
+        <label>Password lock <span class="lockstate" id="lockState"></span></label>
+        <input type="password" id="ePass" minlength="4" maxlength="40" autocomplete="new-password" placeholder="Pudhu password (khaali = maatham illa)" />
+        <label class="chk"><input type="checkbox" id="eRemove" /> Password remove pannu</label>
+      </div>
+      <div class="row">
+        <button class="btn" type="submit" id="eSave">Save</button>
+        <button class="btn ghost" type="button" id="eCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Edit text -->
+  <dialog id="txtDlg">
+    <form id="txtForm" class="dlg-form">
+      <h2>Edit text</h2>
+      <textarea id="txtArea" rows="5" maxlength="1000" required></textarea>
       <div class="row">
         <button class="btn" type="submit">Save</button>
-        <button class="btn ghost" type="button" id="eCancel">Cancel</button>
+        <button class="btn ghost" type="button" id="txtCancel">Cancel</button>
       </div>
     </form>
   </dialog>

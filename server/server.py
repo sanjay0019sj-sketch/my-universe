@@ -10,6 +10,7 @@ from flask_cors import CORS
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
+from werkzeug.security import generate_password_hash, check_password_hash
 
 load_dotenv()
 
@@ -385,6 +386,95 @@ def god():
         "text": reply,
         "createdAt": firestore.SERVER_TIMESTAMP,
     })
+    return jsonify(ok=True)
+
+# ------------------ Circle password lock ------------------
+unlock_fails = {}
+
+
+def current_user():
+    token = request.headers.get("Authorization", "").replace("Bearer ", "")
+    try:
+        return auth.verify_id_token(token)
+    except Exception:
+        return None
+
+
+def client_ip():
+    fwd = request.headers.get("X-Forwarded-For", "").split(",")[0].strip()
+    return fwd or request.remote_addr or "?"
+
+
+@app.post("/lock/set")
+def lock_set():
+    user = current_user()
+    if not user:
+        return jsonify(error="Login venum."), 401
+    if user.get("email") != ADMIN_EMAIL:
+        return jsonify(error="Admin mattum."), 403
+
+    body = request.get_json(silent=True) or {}
+    item_id = body.get("itemId")
+    password = body.get("password")  # string = set/change, null = remove
+    if not item_id:
+        return jsonify(error="itemId illa."), 400
+
+    item_ref = db.collection("items").document(item_id)
+    lock_ref = db.collection("locks").document(item_id)
+    snap = item_ref.get()
+    ver = int((snap.to_dict() or {}).get("lockVer", 0)) + 1 if snap.exists else 1
+
+    if password is None:
+        lock_ref.delete()
+        item_ref.set({"locked": False, "lockVer": ver}, merge=True)
+    else:
+        if not isinstance(password, str) or len(password) < 4:
+            return jsonify(error="Password kuraindhadhu 4 characters venum."), 400
+        lock_ref.set({"hash": generate_password_hash(password)})
+        item_ref.set({"locked": True, "lockVer": ver}, merge=True)
+    return jsonify(ok=True)
+
+
+@app.post("/unlock")
+def unlock():
+    user = current_user()
+    if not user:
+        return jsonify(error="Login venum."), 401
+
+    body = request.get_json(silent=True) or {}
+    item_id = body.get("itemId")
+    password = body.get("password", "")
+    if not item_id:
+        return jsonify(error="itemId illa."), 400
+
+    key = (client_ip(), item_id)
+    now = time.time()
+    count, start = unlock_fails.get(key, (0, now))
+    if now - start > 600:
+        count, start = 0, now
+    if count >= 5:
+        return jsonify(error="Romba thadavai thappu. 10 nimisham kalichu try pannu."), 429
+
+    lock = db.collection("locks").document(item_id).get()
+    if not lock.exists:
+        return jsonify(error="Indha circle lock aagala."), 404
+
+    if not check_password_hash(lock.to_dict()["hash"], password):
+        unlock_fails[key] = (count + 1, start)
+        return jsonify(error="Password thappu."), 403
+    unlock_fails.pop(key, None)
+
+    item = db.collection("items").document(item_id).get().to_dict() or {}
+    ver = int(item.get("lockVer", 0))
+
+    uid = user["uid"]
+    claims = auth.get_user(uid).custom_claims or {}
+    unlocked = dict(claims.get("unlocked", {}))
+    unlocked.pop(item_id, None)
+    unlocked[item_id] = ver
+    if len(unlocked) > 20:  # claims size limit
+        unlocked = dict(list(unlocked.items())[-20:])
+    auth.set_custom_user_claims(uid, {**claims, "unlocked": unlocked})
     return jsonify(ok=True)
 
 if __name__ == "__main__":

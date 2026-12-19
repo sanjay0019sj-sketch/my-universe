@@ -32,10 +32,21 @@
       <a class="t-lav" href="section.html?name=Stories"><span data-icon="book-open"></span>Stories</a>
       <a class="t-peach" href="section.html?name=Bio"><span data-icon="contact"></span>Bio</a>
     </nav>
-
+    <div class="cats" id="cats"></div>
     <h3 class="section-title">Circles</h3>
     <div class="grid" id="grid"></div>
   </main>
+    <dialog id="catDlg">
+    <form id="catForm" class="dlg-form">
+      <h2 id="catTitle">New category</h2>
+      <label>Name (School, College, Home...)</label>
+      <input type="text" id="catName" required maxlength="30" />
+      <div class="row">
+        <button class="btn" type="submit">Save</button>
+        <button class="btn ghost" type="button" id="catCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
 
   <script type="module" src="js/home.js"></script>
 </body>
