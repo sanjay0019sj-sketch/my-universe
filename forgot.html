@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Forgot Password · My Universe</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+  <main>
+    <form class="card" id="forgotForm">
+      <h2>Reset Password</h2>
+      <label>Security question</label>
+      <p class="question" id="question">Loading...</p>
+      <label>Your answer</label>
+      <input type="text" id="answer" required />
+      <label>New password (min 8 characters)</label>
+      <input type="password" id="newPass" minlength="8" required />
+      <label>Confirm new password</label>
+      <input type="password" id="confirmPass" minlength="8" required />
+      <p class="msg" id="msg"></p>
+      <button class="btn" type="submit">Reset password</button>
+      <p class="small"><a href="login.html">Back to login</a></p>
+    </form>
+  </main>
+  <script type="module" src="js/forgot.js"></script>
+</body>
+</html>

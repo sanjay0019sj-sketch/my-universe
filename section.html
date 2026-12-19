@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Universe</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+  <main>
+    <div class="card">
+      <h2 id="secTitle"></h2>
+      <p>This page is coming soon.</p>
+      <p class="small"><a href="index.html">← Back to home</a></p>
+    </div>
+  </main>
+  <script type="module">
+    import { initPage } from "./js/common.js";
+    initPage();
+    document.getElementById("secTitle").textContent =
+      new URLSearchParams(location.search).get("name") || "Section";
+  </script>
+</body>
+</html>

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Add New · My Universe</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+  <main>
+    <form class="card" id="addForm">
+      <h2>Add New Item</h2>
+      <div class="preview"><img id="preview" alt="preview" /></div>
+      <label>Photo (optional)</label>
+      <input type="file" id="photo" accept="image/*" />
+      <label>Name</label>
+      <input type="text" id="name" required maxlength="40" />
+      <label>Story</label>
+      <textarea id="story" rows="5"></textarea>
+      <label>Bio</label>
+      <textarea id="bio" rows="4"></textarea>
+      <p class="msg" id="msg"></p>
+      <button class="btn" type="submit">Create</button>
+      <p class="small"><a href="index.html">Cancel</a></p>
+    </form>
+  </main>
+  <script type="module" src="js/add.js"></script>
+</body>
+</html>

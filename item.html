@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Universe</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+
+  <main class="chat-page">
+    <aside class="panel profile-col">
+      <img class="dp" id="dp" alt="" />
+      <div class="pinfo">
+        <h2 id="pName"></h2>
+        <p class="pbio" id="pBio"></p>
+        <div class="row center">
+          <button class="mini hidden" id="editBtn" type="button">Edit</button>
+          <button class="mini danger hidden" id="delBtn" type="button">Delete</button>
+        </div>
+        <a class="back" href="index.html">← Home</a>
+      </div>
+    </aside>
+
+    <nav class="panel sections" id="sections"></nav>
+
+    <section class="panel chat">
+      <div class="chat-head">
+        <h3 id="secTitle"></h3>
+        <p id="secHint"></p>
+      </div>
+
+      <div class="messages" id="messages"></div>
+
+      <div class="reply-bar hidden" id="replyBar"></div>
+      <p class="msg" id="err"></p>
+
+      <form class="composer hidden" id="composer">
+        <input type="text" id="who" class="who-in hidden" placeholder="Your name" maxlength="40" />
+        <button type="button" class="iconbtn" id="attachBtn" title="Attach image / audio"></button>
+        <input type="file" id="file" accept="image/*,audio/*" hidden />
+        <div class="field">
+          <span class="chip hidden" id="chip"></span>
+          <input type="text" id="text" placeholder="Type..." autocomplete="off" maxlength="1000" />
+        </div>
+        <button type="submit" class="iconbtn send" id="sendBtn" title="Send"></button>
+      </form>
+    </section>
+  </main>
+
+  <!-- Edit item -->
+  <dialog id="editDlg">
+    <form id="editForm" class="dlg-form">
+      <h2>Edit</h2>
+      <div class="preview"><img id="ePrev" alt="" /></div>
+      <label>Photo</label>
+      <input type="file" id="ePhoto" accept="image/*" />
+      <label>Name</label>
+      <input type="text" id="eName" required maxlength="40" />
+      <label>Bio</label>
+      <textarea id="eBio" rows="4"></textarea>
+      <div class="row">
+        <button class="btn" type="submit">Save</button>
+        <button class="btn ghost" type="button" id="eCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- New section -->
+  <dialog id="secDlg">
+    <form id="secForm" class="dlg-form">
+      <h2>New section</h2>
+      <label>Name</label>
+      <input type="text" id="sName" required maxlength="30" />
+      <label>Chat type</label>
+      <div class="radio-row">
+        <label class="opt">
+          <input type="radio" name="mode" value="single" checked />
+          <span><b>Single side</b><small>Admin mattum post pannalaam. Others padikkalaam.</small></span>
+        </label>
+        <label class="opt">
+          <input type="radio" name="mode" value="open" />
+          <span><b>Double side</b><small>Yaarum name type pannitu message podalaam. Avanga message left side la varum.</small></span>
+        </label>
+      </div>
+      <div class="row">
+        <button class="btn" type="submit">Create</button>
+        <button class="btn ghost" type="button" id="sCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="lightbox"><img id="lbImg" alt="" /></dialog>
+
+  <script type="module" src="js/item.js"></script>
+</body>
+</html>

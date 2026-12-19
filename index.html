@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>My Universe</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="header"></div>
+
+  <main>
+    <!-- BANNER -->
+    <section class="banner">
+      <div class="cover"></div>
+      <div class="banner-body">
+        <div class="banner-avatar" data-icon="atom"></div>
+        <div class="banner-text">
+          <h2>My Universe</h2>
+          <p>Un kadhaigal, un manidhargal, un ulagam. Ellam oru idathula.</p>
+        </div>
+        <div class="stats">
+          <div><b id="count">0</b><span>Circles</span></div>
+          <div><b>1</b><span>AI agent</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TABS -->
+    <nav class="tabs">
+      <a class="t-mint" href="section.html?name=Task"><span data-icon="check-square"></span>Task</a>
+      <a class="t-lav" href="section.html?name=Stories"><span data-icon="book-open"></span>Stories</a>
+      <a class="t-peach" href="section.html?name=Bio"><span data-icon="contact"></span>Bio</a>
+    </nav>
+
+    <h3 class="section-title">Circles</h3>
+    <div class="grid" id="grid"></div>
+  </main>
+
+  <script type="module" src="js/home.js"></script>
+</body>
+</html>

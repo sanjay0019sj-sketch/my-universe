@@ -1,0 +1,120 @@
+// ---------- Icons (inline SVG, internet venaam) ----------
+const svg = (paths, size = 20) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+
+const PATHS = {
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  "log-out": '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/>',
+  "check-square": '<polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/>',
+  "book-open": '<path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>',
+  contact: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M15 9h3"/><path d="M15 13h3"/><path d="M6 17c.6-1.5 1.8-2 3-2s2.4.5 3 2"/>',
+  plus: '<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 3v4"/><path d="M21 5h-4"/>',
+  atom: '<circle cx="12" cy="12" r="1.5"/><path d="M20.2 20.2c2-2 .02-7.36-4.5-11.9-4.54-4.52-9.87-6.54-11.9-4.5-2 2.03-.02 7.36 4.5 11.9 4.54 4.52 9.87 6.54 11.9 4.5Z"/><path d="M15.7 15.7c4.52-4.54 6.54-9.87 4.5-11.9-2.03-2.04-7.36-.02-11.9 4.5-4.52 4.54-6.54 9.87-4.5 11.9 2.03 2.04 7.36.02 11.9-4.5Z"/>',
+};
+export const icon = (name, size = 20) => svg(PATHS[name] || "", size);
+
+// ---------- Dummy images & data ----------
+export const dummyImg = (seed) =>
+  `https://picsum.photos/seed/${encodeURIComponent(seed)}/300/300`;
+
+// GOD ku built-in glowing orb image (network venaam)
+export const GOD_IMG =
+  "data:image/svg+xml;utf8," +
+  encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>
+<defs>
+<linearGradient id='bg' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='#e6efe9'/><stop offset='1' stop-color='#efe6d2'/></linearGradient>
+<radialGradient id='g' cx='50%' cy='40%' r='65%'><stop offset='0' stop-color='#8fb09f'/><stop offset='1' stop-color='#3d5a50'/></radialGradient>
+</defs>
+<rect width='200' height='200' fill='url(#bg)'/>
+<circle cx='100' cy='100' r='86' fill='none' stroke='#4f6f64' stroke-opacity='.25' stroke-width='1.5'/>
+<circle cx='100' cy='100' r='68' fill='none' stroke='#4f6f64' stroke-opacity='.35' stroke-width='1.5'/>
+<circle cx='100' cy='100' r='46' fill='url(#g)'/>
+</svg>`);
+export const DEMO_ITEMS = [
+  { id: "demo-1", name: "Arun",  story: "Oru chinna ooru la aarambichadhu...", bio: "Dummy bio. Real data add pannina idhu maraiyum." },
+  { id: "demo-2", name: "Meera", story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
+  { id: "demo-3", name: "Kavin", story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
+  { id: "demo-4", name: "Nila",  story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
+  { id: "demo-5", name: "Ravi",  story: "Kadhai innum ezhudhala.", bio: "Dummy bio." },
+].map((d) => ({ ...d, image: dummyImg(d.id), demo: true }));
+
+// ---------- Image resize (Storage venaam) ----------
+export function resizeImage(file, size = 300) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = reject;
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = reject;
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = canvas.height = size;
+        const s = Math.min(img.width, img.height);
+        const sx = (img.width - s) / 2, sy = (img.height - s) / 2;
+        canvas.getContext("2d").drawImage(img, sx, sy, s, s, 0, 0, size, size);
+        resolve(canvas.toDataURL("image/jpeg", 0.8));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+// ---------- Header + auth ----------
+export async function initPage(onReady) {
+  document.getElementById("header").innerHTML = `
+    <header class="top">
+      <div class="top-inner">
+        <button class="profile" id="profileBtn">
+          <span class="avatar">${icon("user", 20)}</span>
+          <span class="plabel" id="profileLabel">Login</span>
+        </button>
+        <a class="brand" href="index.html">
+          <span class="logo">${icon("atom", 30)}</span>
+          <span>
+            <h1>My Universe</h1>
+            <small>Tasks · Stories · Bios</small>
+          </span>
+        </a>
+      </div>
+    </header>`;
+
+  document.querySelectorAll("[data-icon]").forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon, 20);
+  });
+  document.querySelectorAll(".admin-only").forEach((el) => el.classList.add("hidden"));
+
+  const btn = document.getElementById("profileBtn");
+  const label = document.getElementById("profileLabel");
+
+  try {
+    const { auth, ADMIN_EMAIL } = await import("./firebase-config.js");
+    const { onAuthStateChanged, signOut } = await import(
+      "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js"
+    );
+    let admin = false;
+
+    btn.addEventListener("click", async () => {
+      if (!admin) { location.href = "login.html"; return; }
+      if (confirm("Logout panlaama?")) {
+        await signOut(auth);
+        location.href = "index.html";
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      admin = !!user && user.email === ADMIN_EMAIL;
+      label.textContent = admin ? "Logout" : "Login";
+      btn.querySelector(".avatar").innerHTML = icon(admin ? "log-out" : "user", 20);
+      document.querySelectorAll(".admin-only").forEach((el) =>
+        el.classList.toggle("hidden", !admin)
+      );
+      if (onReady) onReady(admin);
+    });
+  } catch (err) {
+    console.warn("Firebase load aagala. firebase-config.js check pannu:", err);
+    btn.addEventListener("click", () => (location.href = "login.html"));
+    if (onReady) onReady(false);
+  }
+}
