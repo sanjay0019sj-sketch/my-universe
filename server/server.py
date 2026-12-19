@@ -214,7 +214,10 @@ if firebase_key:
 else:
     cred = credentials.Certificate("serviceAccountKey.json")
 
-initialize_app(cred)
+if not firebase_admin._apps:
+    firebase_admin.initialize_app(cred)
+    
+firebase_admin.initialize_app(cred)
 db = firestore.client()
 gemini = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
 
@@ -222,8 +225,7 @@ app = Flask(__name__)
 CORS(app, origins=[
     "http://127.0.0.1:3000", "http://localhost:3000",
     "http://127.0.0.1:5500", "http://localhost:5500",
-    "https://github.com/sanjay0019sj-sketch/my-universe",
-    "https://sanjay0019sj-sketch.github.io"
+    "https://sanjay0019sj-sketch.github.io",
 ])
 
 fails = 0
