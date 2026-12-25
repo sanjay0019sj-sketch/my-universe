@@ -67,11 +67,10 @@ export function askName() {
     d.innerHTML = `
       <form class="dlg-form">
         <h2>Welcome</h2>
-        <label>Unga name enna?</label>
+        <label>Enter Name</label>
         <input type="text" maxlength="40" required />
-        <p class="small">Unga name, neenga paartha pages, neram admin ku theriyum.</p>
         <div class="row center">
-          <button class="btn" type="submit">Ulla vaanga</button>
+          <button class="btn" type="submit">Enter</button>
           <a class="btn ghost" href="login.html" style="text-decoration:none">Admin login</a>
         </div>
       </form>`;
