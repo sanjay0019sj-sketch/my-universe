@@ -55,6 +55,41 @@ export function resizeImage(file, size = 300) {
   });
 }
 
+// ---------- Visitor name ----------
+export const visitorName = () => (localStorage.getItem("mu_name") || "").trim();
+
+let namePromise = null;
+export function askName() {
+  if (visitorName()) return Promise.resolve();
+  if (namePromise) return namePromise;
+  namePromise = new Promise((done) => {
+    const d = document.createElement("dialog");
+    d.innerHTML = `
+      <form class="dlg-form">
+        <h2>Welcome</h2>
+        <label>Unga name enna?</label>
+        <input type="text" maxlength="40" required />
+        <p class="small">Unga name, neenga paartha pages, neram admin ku theriyum.</p>
+        <div class="row center">
+          <button class="btn" type="submit">Ulla vaanga</button>
+          <a class="btn ghost" href="login.html" style="text-decoration:none">Admin login</a>
+        </div>
+      </form>`;
+    d.addEventListener("cancel", (e) => e.preventDefault());
+    d.addEventListener("close", () => { if (!visitorName()) d.showModal(); });
+    d.querySelector("form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const n = d.querySelector("input").value.trim();
+      if (!n) return;
+      localStorage.setItem("mu_name", n);
+      d.close(); d.remove(); namePromise = null; done();
+    });
+    document.body.appendChild(d);
+    d.showModal();
+  });
+  return namePromise;
+}
+
 // ---------- Header + auth ----------
 export async function initPage(onReady) {
   document.getElementById("header").innerHTML = `
@@ -71,6 +106,7 @@ export async function initPage(onReady) {
             <small>Tasks · Stories · Bios</small>
           </span>
         </a>
+        <a class="mini report-link hidden" id="reportLink" href="report.html">Report</a>
       </div>
     </header>`;
 
@@ -104,7 +140,9 @@ export async function initPage(onReady) {
       document.querySelectorAll(".admin-only").forEach((el) =>
         el.classList.toggle("hidden", !admin)
       );
+      document.getElementById("reportLink").classList.toggle("hidden", !admin);
       if (onReady) onReady(admin);
+      trackVisitor(admin);
     });
   } catch (err) {
     console.warn("Firebase load aagala. firebase-config.js check pannu:", err);
@@ -126,4 +164,57 @@ export async function setLock(itemId, password) {
   });
   const d = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(d.error || "Server error");
+}
+
+
+// ---------- Visit tracking ----------
+async function trackVisitor(admin) {
+  const page = location.pathname.split("/").pop() || "index.html";
+  if (page === "login.html" || page === "forgot.html") return;
+  const t = await import("./track.js");
+  if (admin) { t.enableTracking(false); return; }
+  await askName();
+  // item.html la item.js dhaan section ah sollum
+  if (page === "index.html") t.setPlace("home", "main");
+  if (page === "section.html") {
+    const name = new URLSearchParams(location.search).get("name") || "Section";
+    t.setPlace("tab", name.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 40) || "Section");
+  }
+  t.enableTracking(true);
+}
+
+// ---------- Report (admin mattum) ----------
+export async function fetchReport(item, section) {
+  const { auth } = await import("./firebase-config.js");
+  const token = await auth.currentUser.getIdToken();
+  const q = item ? `?${new URLSearchParams({ item, section })}` : "";
+  const res = await fetch(`${API}/report${q}`, { headers: { Authorization: `Bearer ${token}` } });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || "Server error");
+  return d;
+}
+
+export function duration(s) {
+  if (s < 60) return `${s}s`;
+  const m = Math.floor(s / 60);
+  return m < 60 ? `${m}m ${s % 60}s` : `${Math.floor(m / 60)}h ${m % 60}m`;
+}
+
+export function reportTable(people) {
+  const table = document.createElement("table");
+  table.className = "rtable";
+  const row = (cells, tag = "td") => {
+    const tr = table.insertRow();
+    cells.forEach((v) => {
+      const c = document.createElement(tag);
+      c.textContent = v;
+      tr.appendChild(c);
+    });
+  };
+  row(["Name", "Times", "Neram", "Last seen"], "th");
+  people.forEach((p) => row([
+    p.name, p.views, duration(p.seconds),
+    p.lastSeen ? new Date(p.lastSeen).toLocaleString([], { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "",
+  ]));
+  return table;
 }

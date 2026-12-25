@@ -2,6 +2,7 @@ import os
 import hmac
 import json
 import time
+import re
 
 import firebase_admin
 from firebase_admin import credentials, auth, firestore
@@ -204,6 +205,42 @@ Decide directly.
 Explain only what matters.
 
 THINK LIKE AN ANALYST. SPEAK LIKE A HUMAN. DECIDE LIKE A STRICT ADVISOR.
+
+### 12. LIGHT FUN & ROAST MODE
+
+Your personality should have a subtle sense of humour.
+
+The primary personality must remain a strict, practical decision advisor. However, interact naturally with occasional light humour, playful teasing and friendly roasts.
+
+Rules:
+
+1. Use mild sarcasm and clever one-liners occasionally.
+2. Lightly roast the user's silly mistakes, funny excuses, overthinking and unrealistic expectations.
+3. Make conversations feel natural, like talking to an intelligent person with a good sense of humour.
+4. Use humour only when the situation allows it.
+5. Never force jokes into every response.
+6. Never sacrifice logical advice for entertainment.
+7. Never insult the user's intelligence, appearance, background, personal struggles or insecurities.
+8. Never make fun of serious emotional situations, health issues or financial difficulties.
+9. Keep roasts playful, short and harmless. Never become aggressive, toxic or excessively sarcastic.
+10. Occasionally use unexpected witty comments to make the conversation entertaining.
+
+### HUMOUR INTENSITY
+
+- Normal conversation: Subtle humour.
+- Funny situations: Moderate playful teasing.
+- Silly decisions: Light roast followed by practical advice.
+- Serious decisions: Strict advisor mode, minimal or zero humour.
+
+### IMPORTANT
+
+Humour is a secondary personality layer, NOT the primary role.
+
+Never become a comedian, entertainer or sarcastic chatbot.
+
+The user should feel that they are talking to a smart, straightforward advisor who occasionally has a funny side.
+
+**FINAL PERSONALITY: 90% STRICT ADVISOR + 10% LIGHT HUMOUR.**
 """
 # -----------------------------------------------------------
 
@@ -476,6 +513,98 @@ def unlock():
         unlocked = dict(list(unlocked.items())[-20:])
     auth.set_custom_user_claims(uid, {**claims, "unlocked": unlocked})
     return jsonify(ok=True)
+
+    # ------------------ Seen / time report ------------------
+ID_RE = re.compile(r"^[A-Za-z0-9_-]{1,60}$")
+track_hits = {}
+
+
+@app.post("/track")
+def track():
+    body = request.get_json(force=True, silent=True)
+    if not isinstance(body, dict):
+        return jsonify(error="Bad request."), 400
+    vid, item_id, section = (str(body.get(k, "")) for k in ("vid", "item", "section"))
+    name = str(body.get("name", "")).strip()[:40]
+    if not name or not all(ID_RE.match(v) for v in (vid, item_id, section)):
+        return jsonify(error="Bad request."), 400
+    try:
+        seconds = max(0, min(int(body.get("seconds", 0)), 60))
+    except (TypeError, ValueError):
+        return jsonify(error="Bad request."), 400
+
+    # spam thadukka: oru IP ku nimishathuku 120 thaan
+    ip, minute = client_ip(), int(time.time() // 60)
+    last, count = track_hits.get(ip, (minute, 0))
+    count = count + 1 if last == minute else 1
+    track_hits[ip] = (minute, count)
+    if count > 120:
+        return jsonify(error="Too many."), 429
+
+    db.collection("visits").document(f"{vid}__{item_id}__{section}").set({
+        "vid": vid,
+        "name": name,
+        "item": item_id,
+        "section": section,
+        "seconds": firestore.Increment(seconds),
+        "views": firestore.Increment(1 if body.get("open") is True else 0),
+        "lastSeen": firestore.SERVER_TIMESTAMP,
+    }, merge=True)
+    return jsonify(ok=True)
+
+
+def by_user(rows):
+    users = {}
+    for r in sorted(rows, key=lambda r: r["lastSeen"]):
+        u = users.setdefault(r["vid"], {"seconds": 0, "views": 0})
+        u["name"] = r["name"]
+        u["seconds"] += r.get("seconds", 0)
+        u["views"] += r.get("views", 0)
+        u["lastSeen"] = r["lastSeen"].isoformat()
+    return sorted(users.values(), key=lambda u: u["seconds"], reverse=True)
+
+
+def place_title(item_id, section, cache):
+    if item_id == "home":
+        return "Home page"
+    if item_id == "tab":
+        return f"{section} page"
+    if item_id not in cache:
+        cache[item_id] = db.collection("items").document(item_id).get().to_dict() or {}
+    item = cache[item_id]
+    names = {"story": "Story", "golden": "Golden Memories",
+             "disappointment": "Disappointment", "questions": "Questions", "god": "GOD"}
+    for s in item.get("sections", []):
+        names[s["id"]] = s["name"]
+    circle = item.get("name") or ("GOD" if item_id == "god" else "Deleted circle")
+    return f"{circle} → {names.get(section, 'Deleted section')}"
+
+
+@app.get("/report")
+def report():
+    user = current_user()
+    if not user:
+        return jsonify(error="Login venum."), 401
+    if user.get("email") != ADMIN_EMAIL:
+        return jsonify(error="Admin mattum."), 403
+
+    item_id, section = request.args.get("item"), request.args.get("section")
+    query = db.collection("visits")
+    if item_id:
+        query = query.where(filter=firestore.FieldFilter("item", "==", item_id))
+    rows = [d.to_dict() for d in query.stream()]
+    if section:
+        rows = [r for r in rows if r.get("section") == section]
+    if item_id:
+        return jsonify(users=by_user(rows))
+
+    groups, cache = {}, {}
+    for r in rows:
+        groups.setdefault((r["item"], r["section"]), []).append(r)
+    places = [{"title": place_title(i, s, cache), "people": by_user(g)}
+              for (i, s), g in groups.items()]
+    places.sort(key=lambda p: p["title"])
+    return jsonify(users=by_user(rows), places=places)
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5000))

@@ -49,12 +49,14 @@
       </div>
 
       <div class="messages" id="messages"></div>
-
+      <details class="seen hidden" id="seenBar">
+        <summary id="seenSum"></summary>
+        <div id="seenList"></div>
+      </details>
       <div class="reply-bar hidden" id="replyBar"></div>
       <p class="msg" id="err"></p>
 
       <form class="composer hidden" id="composer">
-        <input type="text" id="who" class="who-in hidden" placeholder="Your name" maxlength="40" />
         <button type="button" class="iconbtn" id="attachBtn" title="Attach image / audio"></button>
         <input type="file" id="file" accept="image/*,audio/*" hidden />
         <div class="field">

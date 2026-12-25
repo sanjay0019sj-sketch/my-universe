@@ -4,8 +4,8 @@ import {
   collection, addDoc, onSnapshot, query, orderBy, where, writeBatch, serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { initPage, dummyImg, GOD_IMG, resizeImage, API, setLock } from "./common.js";
-
+import { initPage, dummyImg, GOD_IMG, resizeImage, API, setLock, visitorName, askName, fetchReport, reportTable, duration } from "./common.js";
+import { setPlace } from "./track.js";
 const $ = (s) => document.getElementById(s);
 const id = new URLSearchParams(location.search).get("id");
 if (!id) location.href = "index.html";
@@ -244,8 +244,33 @@ function renderMain() {
   else if (!admin) hint = "View only";
   $("secHint").textContent = hint;
 
-  current === "questions" ? renderQuestions() : renderMessages();
+    current === "questions" ? renderQuestions() : renderMessages();
   renderComposer();
+  if (canWrite()) setPlace(id, current);
+  showSeen();
+}
+
+/* ---------- seen report (admin mattum) ---------- */
+let seenKey = "";
+async function showSeen() {
+  const bar = $("seenBar");
+  if (!admin || !canWrite()) { bar.classList.add("hidden"); seenKey = ""; return; }
+  if (seenKey === current) return;
+  const sec = (seenKey = current);
+  bar.classList.remove("hidden");
+  bar.open = false;
+  $("seenSum").textContent = "Seen report loading...";
+  $("seenList").innerHTML = "";
+  try {
+    const d = await fetchReport(id, sec);
+    if (sec !== current) return;
+    const total = d.users.reduce((n, p) => n + p.seconds, 0);
+    $("seenSum").textContent = `Seen by ${d.users.length} users · ${duration(total)}`;
+    if (d.users.length) $("seenList").appendChild(reportTable(d.users));
+  } catch (e) {
+    seenKey = "";
+    $("seenSum").textContent = "Seen report varala: " + e.message;
+  }
 }
 
 function paint(fn) {
@@ -419,22 +444,19 @@ function qEl(q) {
     acts.append(f, ed, del);
   }
 
-  if (openForms.has(q.id) && canWrite()) {
+    if (openForms.has(q.id) && canWrite()) {
     const dr = drafts[q.id] || (drafts[q.id] = {});
     const form = document.createElement("form");
     form.className = "ans-form";
     form.innerHTML = `
-      <input type="text" class="a-name" placeholder="Your name" maxlength="40" required />
       <input type="text" class="a-text" placeholder="Your answer" maxlength="500" />
       <button class="mini a-att" type="button" title="Attach image">${I("clip", 14)}</button>
       <input type="file" accept="image/*" hidden />
       <button class="mini solid" type="submit">Post</button>`;
-    const nm = form.querySelector(".a-name"), tx = form.querySelector(".a-text");
+    const tx = form.querySelector(".a-text");
     const att = form.querySelector(".a-att"), fi = form.querySelector("input[type=file]");
-    nm.value = dr.name ?? (localStorage.getItem("mu_name") || "");
     tx.value = dr.text || "";
     if (dr.img) att.classList.add("on");
-    nm.oninput = () => (dr.name = nm.value);
     tx.oninput = () => (dr.text = tx.value);
     att.onclick = () => fi.click();
     fi.onchange = async () => {
@@ -445,13 +467,14 @@ function qEl(q) {
     };
     form.onsubmit = async (e) => {
       e.preventDefault();
-      const name = nm.value.trim(), text = tx.value.trim();
-      if (!name || (!text && !dr.img)) return;
+      const text = tx.value.trim();
+      if (!text && !dr.img) return;
+      if (!admin && !visitorName()) await askName();
+      const name = admin ? "Admin" : visitorName();
       const ans = { name, text, at: Date.now() };
       if (dr.img) { ans.type = "image"; ans.media = dr.img; }
       try {
         await updateDoc(qRef, { answers: arrayUnion(ans) });
-        localStorage.setItem("mu_name", name);
         delete drafts[q.id]; openForms.delete(q.id);
       } catch (err) { say("Answer post aagala."); console.error(err); }
     };
@@ -464,8 +487,7 @@ function qEl(q) {
 function renderComposer() {
   const show = canPost();
   $("composer").classList.toggle("hidden", !show);
-  $("who").classList.toggle("hidden", admin);
-  if (!admin && !$("who").value) $("who").value = localStorage.getItem("mu_name") || "";
+  
   $("text").placeholder =
     current === "questions" ? "Ask a question..." : current === "god" ? "Message GOD..." : "Type...";
 
@@ -528,8 +550,8 @@ $("composer").addEventListener("submit", async (e) => {
   const btn = $("sendBtn");
   if (btn.disabled) return;
   const text = $("text").value.trim();
-  const who = admin ? "Admin" : $("who").value.trim();
-  if (!admin && !who) { say("Mudhalla un name type pannu."); $("who").focus(); return; }
+  if (!admin && !visitorName()) await askName();
+  const who = admin ? "Admin" : visitorName();
   if (!text && !pending) return;
 
   btn.disabled = true; say("");
@@ -548,7 +570,6 @@ $("composer").addEventListener("submit", async (e) => {
       await addDoc(msgCol, data);
       if (current === "god" && admin) askGod();
     }
-    if (!admin) localStorage.setItem("mu_name", who);
     $("text").value = ""; pending = null; replyTo = null; stick = true;
     renderComposer();
   } catch (err) {

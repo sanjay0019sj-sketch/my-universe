@@ -404,3 +404,11 @@ select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(79, 111, 
 /* lock page + chat head */
 .lock-page { padding: 0 16px 60px; }
 .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+/* seen report */
+.seen { border-top: 1px solid var(--line); padding: 8px 20px; font-size: 13px; color: var(--muted); }
+.seen summary { cursor: pointer; }
+.seen > div { max-height: 180px; overflow: auto; }
+.rtable { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 13px; }
+.rtable th, .rtable td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); word-break: break-word; }
+.top-inner:has(.report-link:not(.hidden))::after { display: none; }
+.report-link { text-decoration: none; }
