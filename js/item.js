@@ -321,7 +321,7 @@ function renderMessages() {
   const list = messages.filter((m) => m.section === current);
   paint((box) => {
     if (!list.length && !(godBusy && current === "god")) {
-      box.innerHTML = `<p class="empty-note">Innum edhuvum illa.</p>`;
+      box.innerHTML = `<p class="empty-note">Wait</p>`;
       return;
     }
     list.forEach((m) => box.appendChild(msgEl(m)));
